@@ -47,6 +47,8 @@ export default async function BoothPage({
       website: 'https://example.com',
       industry: 'Technology',
       description: 'Leading cloud solutions provider',
+      city: null,
+      country: 'Global',
     },
     events: event
       ? {
@@ -182,7 +184,12 @@ export default async function BoothPage({
           <div className="space-y-8">
             <div className="rounded-[32px] border border-white/10 bg-black/40 p-2 shadow-[0_25px_60px_rgba(0,0,0,0.55)]">
               {booth.video_url ? (
-                <VideoPlayer url={booth.video_url} type={booth.video_type} isLive={isLive} autoPlay />
+                <VideoPlayer
+                  url={booth.video_url}
+                  type={booth.video_type ?? 'RECORDED'}
+                  isLive={isLive}
+                  autoPlay
+                />
               ) : (
                 <div className="aspect-video flex items-center justify-center rounded-[28px] border border-dashed border-white/20 bg-black/30 text-white/50">
                   Live demo coming soon
@@ -243,7 +250,7 @@ export default async function BoothPage({
               </div>
               {products.length > 0 ? (
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  {products.map((product: any) => (
+                  {products.map((product) => (
                     <div
                       key={product.id}
                       className="group flex flex-col rounded-2xl border border-white/10 bg-black/50 p-4 shadow-inner shadow-black/40 transition-all hover:border-purple-500/60"

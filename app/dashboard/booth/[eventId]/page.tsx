@@ -4,23 +4,43 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Navbar from '@/components/Navbar'
 import { getCurrentUser } from '@/lib/auth'
-import { getBoothById, getProductsByBooth, DUMMY_BOOTH_CONTENT, getApplicationsByExhibitor } from '@/lib/dummy-data'
+import { getProductsByBooth, DUMMY_BOOTH_CONTENT, getApplicationsByExhibitor, type BoothResource } from '@/lib/dummy-data'
 import Link from 'next/link'
+import type { Database } from '@/lib/supabase/database.types'
 
-export default function BoothConfigurationPage({
-  params,
-}: {
-  params: Promise<{ eventId: string }>
-}) {
+type BoothContent = Database['public']['Tables']['booth_content']['Row']
+type Product = Database['public']['Tables']['products']['Row']
+type BoothStatus = Database['public']['Enums']['booth_status']
+type VideoType = Database['public']['Enums']['video_type']
+
+type BoothDraft = Pick<BoothContent, 'id' | 'event_id' | 'exhibitor_id'> & {
+  space_id: string | null
+} & Partial<Omit<BoothContent, 'id' | 'event_id' | 'exhibitor_id' | 'space_id'>>
+
+type EditableBooth = BoothContent | BoothDraft
+
+type BoothFormData = {
+  title: string
+  tagline: string
+  description: string
+  banner_url: string
+  video_type: VideoType
+  video_url: string
+  live_schedule_start: string
+  live_schedule_end: string
+  video_status: string
+  booth_status: BoothStatus
+}
+
+export default function BoothConfigurationPage({ params }: { params: { eventId: string } }) {
   const router = useRouter()
-  const [eventId, setEventId] = useState<string>('')
-  const [loading, setLoading] = useState(false)
+  const { eventId } = params
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [booth, setBooth] = useState<any>(null)
-  const [products, setProducts] = useState<any[]>([])
-  const [resources, setResources] = useState<any[]>([])
-  const [formData, setFormData] = useState({
+  const [booth, setBooth] = useState<EditableBooth | null>(null)
+  const [products, setProducts] = useState<Product[]>([])
+  const [resources, setResources] = useState<BoothResource[]>([])
+  const [formData, setFormData] = useState<BoothFormData>({
     title: '',
     tagline: '',
     description: '',
@@ -32,10 +52,6 @@ export default function BoothConfigurationPage({
     video_status: '',
     booth_status: 'PREPARING',
   })
-
-  useEffect(() => {
-    params.then((p) => setEventId(p.eventId))
-  }, [params])
 
   useEffect(() => {
     if (!eventId) return
@@ -89,7 +105,7 @@ export default function BoothConfigurationPage({
       setResources([])
     } else {
       // For MVP, create a placeholder booth
-      const newBooth = {
+      const newBooth: BoothDraft = {
         id: `booth-${Date.now()}`,
         event_id: eventId,
         exhibitor_id: user.id,
@@ -97,7 +113,7 @@ export default function BoothConfigurationPage({
         title: '',
         booth_status: 'PREPARING',
       }
-      setBooth(newBooth as any)
+      setBooth(newBooth)
     }
   }, [eventId, router])
 
@@ -110,8 +126,9 @@ export default function BoothConfigurationPage({
       // In production, this would save to database
       // For MVP with dummy data, we'll just show success
       alert('Booth configuration saved successfully! (Note: This is demo mode - changes will not persist)')
-    } catch (err: any) {
-      setError(err.message || 'Failed to save booth configuration')
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to save booth configuration'
+      setError(message)
     } finally {
       setSaving(false)
     }
@@ -238,7 +255,12 @@ export default function BoothConfigurationPage({
                 id="video_type"
                 className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
                 value={formData.video_type}
-                onChange={(e) => setFormData({ ...formData, video_type: e.target.value as any })}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    video_type: e.target.value as BoothFormData['video_type'],
+                  })
+                }
               >
                 <option value="RECORDED">Recorded</option>
                 <option value="LIVE">Live Stream</option>
@@ -306,7 +328,10 @@ export default function BoothConfigurationPage({
                 className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
                 value={formData.booth_status}
                 onChange={(e) =>
-                  setFormData({ ...formData, booth_status: e.target.value as any })
+                  setFormData({
+                    ...formData,
+                    booth_status: e.target.value as BoothFormData['booth_status'],
+                  })
                 }
               >
                 <option value="PREPARING">Preparing</option>
@@ -346,7 +371,7 @@ export default function BoothConfigurationPage({
             </div>
             {products.length > 0 ? (
               <div className="space-y-2">
-                {products.map((product: any) => (
+                {products.map((product) => (
                   <div
                     key={product.id}
                     className="flex items-center justify-between rounded-lg border border-gray-200 p-3"
@@ -374,12 +399,12 @@ export default function BoothConfigurationPage({
             <h2 className="mb-4 text-xl font-semibold text-gray-900">Resources</h2>
             {resources.length > 0 ? (
               <div className="space-y-2">
-                {resources.map((resource: any) => (
+                {resources.map((resource) => (
                   <div
                     key={resource.id}
                     className="flex items-center justify-between rounded-lg border border-gray-200 p-3"
                   >
-                    <p className="text-sm text-gray-900">{resource.file_name}</p>
+                    <p className="text-sm text-gray-900">{resource.title}</p>
                     <a
                       href={resource.file_url}
                       target="_blank"

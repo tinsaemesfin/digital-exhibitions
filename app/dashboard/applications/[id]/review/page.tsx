@@ -4,6 +4,20 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Navbar from '@/components/Navbar'
 import { createClient } from '@/lib/supabase/client'
+import type { Database } from '@/lib/supabase/database.types'
+
+type ExhibitorApplication = Database['public']['Tables']['exhibitor_applications']['Row']
+type EventSpace = Database['public']['Tables']['event_spaces']['Row']
+type ExhibitorApplicationWithRelations = ExhibitorApplication & {
+  events?: { id: string; title: string } | null
+  exhibitor_profiles?: { company_name: string | null; logo_url: string | null } | null
+}
+
+type ApplicationDecisionForm = {
+  status: 'APPROVED' | 'REJECTED'
+  space_id: string
+  rejection_reason: string
+}
 
 export default function ReviewApplicationPage({
   params,
@@ -12,9 +26,9 @@ export default function ReviewApplicationPage({
 }) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
-  const [application, setApplication] = useState<any>(null)
-  const [spaces, setSpaces] = useState<any[]>([])
-  const [formData, setFormData] = useState({
+  const [application, setApplication] = useState<ExhibitorApplicationWithRelations | null>(null)
+  const [spaces, setSpaces] = useState<EventSpace[]>([])
+  const [formData, setFormData] = useState<ApplicationDecisionForm>({
     status: 'APPROVED',
     space_id: '',
     rejection_reason: '',
@@ -41,17 +55,19 @@ export default function ReviewApplicationPage({
         .eq('id', params.id)
         .single()
 
-      setApplication(app)
+      const typedApplication = app as ExhibitorApplicationWithRelations | null
+      setApplication(typedApplication)
 
-      if (app) {
+      if (typedApplication) {
         const { data: availableSpaces } = await supabase
           .from('event_spaces')
           .select('*')
-          .eq('event_id', app.event_id)
+          .eq('event_id', typedApplication.event_id)
           .in('status', ['AVAILABLE', 'RESERVED'])
           .order('position_index', { ascending: true })
 
-        setSpaces(availableSpaces || [])
+        const typedSpaces = availableSpaces as EventSpace[] | null
+        setSpaces(typedSpaces || [])
       }
     }
 
@@ -65,7 +81,7 @@ export default function ReviewApplicationPage({
     try {
       const supabase = createClient()
 
-      const updateData: any = {
+      const updateData: Partial<ExhibitorApplication> = {
         status: formData.status,
         updated_at: new Date().toISOString(),
       }
@@ -94,8 +110,9 @@ export default function ReviewApplicationPage({
       if (error) throw error
 
       router.push('/dashboard/applications')
-    } catch (err: any) {
-      alert(err.message || 'Failed to update application')
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to update application'
+      alert(message)
     } finally {
       setLoading(false)
     }
@@ -132,7 +149,7 @@ export default function ReviewApplicationPage({
                 {application.exhibitor_profiles?.logo_url && (
                   <img
                     src={application.exhibitor_profiles.logo_url}
-                    alt={application.exhibitor_profiles.company_name}
+                    alt={application.exhibitor_profiles?.company_name ?? 'Exhibitor logo'}
                     className="h-12 w-12 rounded-lg object-cover"
                   />
                 )}
@@ -161,7 +178,12 @@ export default function ReviewApplicationPage({
                 required
                 className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
                 value={formData.status}
-                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    status: e.target.value as ApplicationDecisionForm['status'],
+                  })
+                }
               >
                 <option value="APPROVED">Approve</option>
                 <option value="REJECTED">Reject</option>

@@ -4,6 +4,9 @@ import Navbar from '@/components/Navbar'
 import { getCurrentUser } from '@/lib/auth-server'
 import EnterEventButton from '@/components/EnterEventButton'
 import { getEventById, getApplicationsByEvent } from '@/lib/dummy-data'
+import type { Database } from '@/lib/supabase/database.types'
+
+type EventSpace = Database['public']['Tables']['event_spaces']['Row']
 
 export default async function EventDetailPage({
   params,
@@ -17,7 +20,7 @@ export default async function EventDetailPage({
   }
 
   const user = await getCurrentUser()
-  const spaces: any[] = [] // Dummy data doesn't include spaces yet
+  const spaces: EventSpace[] = [] // Dummy data doesn't include spaces yet
 
   const applications = user
     ? getApplicationsByEvent(params.id).filter((app) => app.exhibitor_id === user.id)

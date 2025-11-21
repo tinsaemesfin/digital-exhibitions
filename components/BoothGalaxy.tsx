@@ -89,7 +89,6 @@ function BoothOrb({
         }}
         onPointerOut={() => setHovered(false)}
         onClick={() => router.push(`/events/${eventId}/booth/${booth.id}`)}
-        className="cursor-pointer"
       >
         <icosahedronGeometry args={[0.9, 1]} />
         <meshStandardMaterial

@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Navbar from '@/components/Navbar'
 import { getCurrentUser } from '@/lib/auth'
-import { DUMMY_EVENTS } from '@/lib/dummy-data'
 
 export default function CreateEventPage() {
   const router = useRouter()
@@ -42,8 +41,9 @@ export default function CreateEventPage() {
       
       alert('Event created successfully! (Note: This is demo mode - event will not persist)')
       router.push('/dashboard')
-    } catch (err: any) {
-      setError(err.message || 'Failed to create event')
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to create event'
+      setError(message)
     } finally {
       setLoading(false)
     }

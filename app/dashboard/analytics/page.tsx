@@ -7,12 +7,14 @@ import AnalyticsDashboard from '@/components/AnalyticsDashboard'
 import { getCurrentUser } from '@/lib/auth'
 import { getEventsByCoordinator, getEventsByExhibitor, DUMMY_BOOTH_CONTENT } from '@/lib/dummy-data'
 
+type DashboardEvent = ReturnType<typeof getEventsByCoordinator>[number]
+
 export default function AnalyticsPage() {
   const router = useRouter()
   const user = getCurrentUser()
   const [selectedEventId, setSelectedEventId] = useState('')
   const [selectedBoothId, setSelectedBoothId] = useState('')
-  const [events, setEvents] = useState<any[]>([])
+  const [events, setEvents] = useState<DashboardEvent[]>([])
 
   useEffect(() => {
     if (!user) {

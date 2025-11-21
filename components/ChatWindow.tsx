@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { getChatMessagesByChannel, getChatChannelByBooth, type ChatMessage } from '@/lib/dummy-data'
+import { getChatMessagesByChannel, type ChatMessage } from '@/lib/dummy-data'
 import { getCurrentUser } from '@/lib/auth'
 
 interface ChatWindowProps {
@@ -10,7 +10,7 @@ interface ChatWindowProps {
   eventId: string
 }
 
-export default function ChatWindow({ channelId, boothId, eventId }: ChatWindowProps) {
+export default function ChatWindow({ channelId }: ChatWindowProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [newMessage, setNewMessage] = useState('')
   const [loading, setLoading] = useState(false)
@@ -18,16 +18,14 @@ export default function ChatWindow({ channelId, boothId, eventId }: ChatWindowPr
   const user = getCurrentUser()
 
   useEffect(() => {
-    // Load initial messages
-    const initialMessages = getChatMessagesByChannel(channelId)
-    setMessages(initialMessages)
+    setMessages(getChatMessagesByChannel(channelId))
 
     // Simulate real-time updates (in production, this would use Supabase Realtime)
     const interval = setInterval(() => {
-      const updatedMessages = getChatMessagesByChannel(channelId)
-      if (updatedMessages.length !== messages.length) {
-        setMessages(updatedMessages)
-      }
+      setMessages((prevMessages) => {
+        const updatedMessages = getChatMessagesByChannel(channelId)
+        return updatedMessages.length === prevMessages.length ? prevMessages : updatedMessages
+      })
     }, 2000)
 
     return () => clearInterval(interval)

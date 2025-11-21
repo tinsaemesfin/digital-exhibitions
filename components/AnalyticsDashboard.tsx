@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react'
 import { getAnalyticsByEvent, getBoothAnalytics, type Analytics } from '@/lib/dummy-data'
 
+type BoothAnalyticsStats = ReturnType<typeof getBoothAnalytics>
+
 interface AnalyticsDashboardProps {
   eventId: string
   boothId?: string
@@ -11,7 +13,7 @@ interface AnalyticsDashboardProps {
 
 export default function AnalyticsDashboard({ eventId, boothId, role }: AnalyticsDashboardProps) {
   const [analytics, setAnalytics] = useState<Analytics | null>(null)
-  const [boothAnalytics, setBoothAnalytics] = useState<any>(null)
+  const [boothAnalytics, setBoothAnalytics] = useState<BoothAnalyticsStats | null>(null)
 
   useEffect(() => {
     if (role === 'COORDINATOR') {

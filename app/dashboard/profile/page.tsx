@@ -6,13 +6,24 @@ import Navbar from '@/components/Navbar'
 import { getCurrentUser } from '@/lib/auth'
 import { DUMMY_EXHIBITOR_PROFILES } from '@/lib/dummy-data'
 
+type ExhibitorProfile = (typeof DUMMY_EXHIBITOR_PROFILES)[number]
+
+type ProfileFormData = {
+  company_name: string
+  website: string
+  industry: string
+  country: string
+  city: string
+  description: string
+  logo_url: string
+  banner_url: string
+}
+
 export default function ExhibitorProfilePage() {
   const router = useRouter()
-  const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [profile, setProfile] = useState<any>(null)
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<ProfileFormData>({
     company_name: '',
     website: '',
     industry: '',
@@ -30,9 +41,10 @@ export default function ExhibitorProfilePage() {
       return
     }
 
-    const existingProfile = DUMMY_EXHIBITOR_PROFILES.find((p) => p.user_id === user.id)
+    const existingProfile: ExhibitorProfile | undefined = DUMMY_EXHIBITOR_PROFILES.find(
+      (p) => p.user_id === user.id
+    )
     if (existingProfile) {
-      setProfile(existingProfile)
       setFormData({
         company_name: existingProfile.company_name || '',
         website: existingProfile.website || '',
@@ -62,8 +74,9 @@ export default function ExhibitorProfilePage() {
       // For MVP with dummy data, we'll just show success
       alert('Profile saved successfully! (Note: This is demo mode - profile will not persist)')
       router.push('/dashboard')
-    } catch (err: any) {
-      setError(err.message || 'Failed to save profile')
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to save profile'
+      setError(message)
     } finally {
       setSaving(false)
     }

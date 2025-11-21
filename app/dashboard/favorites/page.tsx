@@ -43,7 +43,7 @@ export default function FavoritesPage() {
 
         {favorites.length === 0 ? (
           <div className="rounded-lg bg-white p-12 text-center">
-            <p className="text-gray-500">You haven't favorited anything yet.</p>
+            <p className="text-gray-500">You haven&rsquo;t favorited anything yet.</p>
             <Link
               href="/events"
               className="mt-4 inline-block rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"

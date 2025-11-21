@@ -2,6 +2,8 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { Database } from './database.types'
 
+type UserRole = Database['public']['Enums']['user_role']
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -16,7 +18,7 @@ export async function updateSession(request: NextRequest) {
           return request.cookies.getAll()
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
           supabaseResponse = NextResponse.next({
             request,
           })
@@ -57,7 +59,9 @@ export async function updateSession(request: NextRequest) {
         .eq('id', user.id)
         .single()
 
-      if (profile?.role !== 'SUPER_ADMIN') {
+      const typedProfile = profile as { role: UserRole } | null
+
+      if (typedProfile?.role !== 'SUPER_ADMIN') {
         const url = request.nextUrl.clone()
         url.pathname = '/dashboard'
         return NextResponse.redirect(url)

@@ -4,6 +4,10 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Navbar from '@/components/Navbar'
 import { createClient } from '@/lib/supabase/client'
+import type { Database } from '@/lib/supabase/database.types'
+
+type Profile = Database['public']['Tables']['profiles']['Row']
+type UserRole = Database['public']['Enums']['user_role']
 
 export default function ManageUserPage({
   params,
@@ -12,21 +16,23 @@ export default function ManageUserPage({
 }) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
-  const [userProfile, setUserProfile] = useState<any>(null)
-  const [role, setRole] = useState('VISITOR')
+  const [userProfile, setUserProfile] = useState<Profile | null>(null)
+  const [role, setRole] = useState<UserRole>('VISITOR')
 
   useEffect(() => {
     const loadUser = async () => {
       const supabase = createClient()
-      const { data: profile } = await supabase
+      const { data: profileData } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', params.id)
         .single()
 
+      const profile = profileData as Profile | null
+
       if (profile) {
         setUserProfile(profile)
-        setRole(profile.role)
+        setRole(profile.role as UserRole)
       }
     }
 
@@ -45,8 +51,9 @@ export default function ManageUserPage({
       if (error) throw error
 
       router.push('/admin')
-    } catch (err: any) {
-      alert(err.message || 'Failed to update role')
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to update role'
+      alert(message)
     } finally {
       setLoading(false)
     }
@@ -97,7 +104,7 @@ export default function ManageUserPage({
               id="role"
               className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
               value={role}
-              onChange={(e) => setRole(e.target.value)}
+              onChange={(e) => setRole(e.target.value as UserRole)}
             >
               <option value="VISITOR">Visitor</option>
               <option value="EXHIBITOR">Exhibitor</option>

@@ -12,6 +12,20 @@ import {
   DUMMY_USERS,
 } from '@/lib/dummy-data'
 
+type ExhibitorApplicationRecord = (typeof DUMMY_EXHIBITOR_APPLICATIONS)[number]
+type EventRecord = (typeof DUMMY_EVENTS)[number]
+type UserRecord = (typeof DUMMY_USERS)[number]
+type ExhibitorProfileSummary = {
+  logo_url?: string | null
+  company_name?: string | null
+}
+
+type ApplicationListItem = ExhibitorApplicationRecord & {
+  events?: EventRecord | { id: string; title: string } | null
+  exhibitor_profiles?: ExhibitorProfileSummary | null
+  profiles?: { full_name: string; email: string } | null
+}
+
 export default async function ApplicationsPage() {
   const user = await getCurrentUser()
 
@@ -21,7 +35,7 @@ export default async function ApplicationsPage() {
 
   const profile = await getUserProfile(user.id)
 
-  let applications: any[] = []
+  let applications: ApplicationListItem[] = []
 
   if (profile?.role === 'EXHIBITOR') {
     const apps = getApplicationsByExhibitor(user.id)
@@ -31,20 +45,19 @@ export default async function ApplicationsPage() {
         const event = DUMMY_EVENTS.find((e) => e.id === app.event_id)
         return {
           ...app,
-          events: event,
+          events: event || null,
         }
       })
   } else if (profile?.role === 'COORDINATOR') {
     const coordinatorEvents = getEventsByCoordinator(user.id)
     if (coordinatorEvents.length > 0) {
-      const apps = coordinatorEvents.flatMap((event) =>
-        getApplicationsByEvent(event.id)
-      )
+      const apps = coordinatorEvents.flatMap((event) => getApplicationsByEvent(event.id))
       applications = apps
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
         .map((app) => {
           const event = DUMMY_EVENTS.find((e) => e.id === app.event_id)
           const exhibitorProfile = DUMMY_PROFILES.find((p) => p.id === app.exhibitor_id)
+          const exhibitor = DUMMY_USERS.find((u) => u.id === app.exhibitor_id)
           return {
             ...app,
             events: event ? { id: event.id, title: event.title } : null,
@@ -52,7 +65,7 @@ export default async function ApplicationsPage() {
             profiles: exhibitorProfile
               ? {
                   full_name: exhibitorProfile.full_name,
-                  email: DUMMY_USERS.find((u) => u.id === app.exhibitor_id)?.email || '',
+                  email: (exhibitor as UserRecord | undefined)?.email || '',
                 }
               : null,
           }
@@ -70,7 +83,7 @@ export default async function ApplicationsPage() {
 
         {applications.length > 0 ? (
           <div className="space-y-4">
-            {applications.map((app: any) => (
+            {applications.map((app) => (
               <div key={app.id} className="rounded-lg bg-white p-6 shadow-sm">
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
@@ -78,7 +91,7 @@ export default async function ApplicationsPage() {
                       {app.exhibitor_profiles?.logo_url && (
                         <img
                           src={app.exhibitor_profiles.logo_url}
-                          alt={app.exhibitor_profiles.company_name}
+                          alt={app.exhibitor_profiles?.company_name ?? 'Exhibitor logo'}
                           className="h-12 w-12 rounded-lg object-cover"
                         />
                       )}

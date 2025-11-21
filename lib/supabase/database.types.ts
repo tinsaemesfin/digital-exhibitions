@@ -91,6 +91,61 @@ export interface Database {
           updated_at?: string
         }
       }
+      event_spaces: {
+        Row: {
+          id: string
+          event_id: string
+          name: string
+          type: string
+          position_index: number | null
+          capacity: number | null
+          status: 'AVAILABLE' | 'RESERVED' | 'OCCUPIED'
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          event_id: string
+          name: string
+          type: string
+          position_index?: number | null
+          capacity?: number | null
+          status?: 'AVAILABLE' | 'RESERVED' | 'OCCUPIED'
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          event_id?: string
+          name?: string
+          type?: string
+          position_index?: number | null
+          capacity?: number | null
+          status?: 'AVAILABLE' | 'RESERVED' | 'OCCUPIED'
+          created_at?: string
+          updated_at?: string
+        }
+      }
+      event_attendance: {
+        Row: {
+          id: string
+          event_id: string
+          visitor_id: string
+          last_visited_at: string
+        }
+        Insert: {
+          id?: string
+          event_id: string
+          visitor_id: string
+          last_visited_at?: string
+        }
+        Update: {
+          id?: string
+          event_id?: string
+          visitor_id?: string
+          last_visited_at?: string
+        }
+      }
       exhibitor_applications: {
         Row: {
           id: string
@@ -229,6 +284,7 @@ export interface Database {
           updated_at?: string
         }
       }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       [key: string]: any
     }
     Views: {

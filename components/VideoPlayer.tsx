@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 
 interface VideoPlayerProps {
   url: string
@@ -10,37 +10,25 @@ interface VideoPlayerProps {
 }
 
 export default function VideoPlayer({ url, type, isLive, autoPlay = false }: VideoPlayerProps) {
-  const [embedUrl, setEmbedUrl] = useState('')
-
-  useEffect(() => {
-    // Convert YouTube URLs to embed format
+  const embedUrl = useMemo(() => {
     if (url.includes('youtube.com/watch') || url.includes('youtu.be/')) {
-      // Extract video ID from various YouTube URL formats
       let videoId = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&\n?#]+)/)?.[1]
-      
-      // Also handle YouTube embed URLs
       if (!videoId && url.includes('youtube.com/embed/')) {
         videoId = url.match(/youtube\.com\/embed\/([^&\n?#]+)/)?.[1]
       }
-      
-      if (videoId) {
-        setEmbedUrl(`https://www.youtube.com/embed/${videoId}`)
-      } else {
-        setEmbedUrl(url)
-      }
-    } else if (url.includes('vimeo.com')) {
-      const videoId = url.match(/vimeo\.com\/(\d+)/)?.[1]
-      if (videoId) {
-        setEmbedUrl(`https://player.vimeo.com/video/${videoId}`)
-      } else {
-        setEmbedUrl(url)
-      }
-    } else if (url.includes('youtube.com/embed/')) {
-      // Already an embed URL
-      setEmbedUrl(url)
-    } else {
-      setEmbedUrl(url)
+      return videoId ? `https://www.youtube.com/embed/${videoId}` : url
     }
+
+    if (url.includes('youtube.com/embed/')) {
+      return url
+    }
+
+    if (url.includes('vimeo.com')) {
+      const videoId = url.match(/vimeo\.com\/(\d+)/)?.[1]
+      return videoId ? `https://player.vimeo.com/video/${videoId}` : url
+    }
+
+    return url
   }, [url])
 
   const resolvedUrl = useMemo(() => {
@@ -52,6 +40,8 @@ export default function VideoPlayer({ url, type, isLive, autoPlay = false }: Vid
     return `${embedUrl}${separator}${params}`
   }, [autoPlay, embedUrl])
 
+  const showLiveBadge = isLive ?? type === 'LIVE'
+
   if (!resolvedUrl) {
     return (
       <div className="flex h-96 items-center justify-center rounded-lg bg-gray-100">
@@ -62,7 +52,7 @@ export default function VideoPlayer({ url, type, isLive, autoPlay = false }: Vid
 
   return (
     <div className="relative">
-      {isLive && (
+      {showLiveBadge && (
         <div className="absolute right-4 top-4 z-10 rounded-full bg-red-600 px-3 py-1 text-sm font-medium text-white">
           LIVE
         </div>

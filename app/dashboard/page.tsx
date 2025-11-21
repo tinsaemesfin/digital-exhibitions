@@ -10,6 +10,8 @@ import {
   getPublicEvents,
 } from '@/lib/dummy-data'
 
+type DashboardEvent = ReturnType<typeof getEventsByCoordinator>[number]
+
 export default async function DashboardPage() {
   const user = await getCurrentUser()
 
@@ -20,7 +22,7 @@ export default async function DashboardPage() {
   const profile = await getUserProfile(user.id)
 
   // Get events based on role
-  let events: any[] = []
+  let events: DashboardEvent[] = []
   if (profile?.role === 'COORDINATOR') {
     events = getEventsByCoordinator(user.id)
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
@@ -36,7 +38,7 @@ export default async function DashboardPage() {
   }
 
   // Get recent live/upcoming events for visitors
-  const publicEvents =
+  const publicEvents: DashboardEvent[] | null =
     profile?.role === 'VISITOR'
       ? getPublicEvents()
           .sort((a, b) => new Date(a.start_date).getTime() - new Date(b.start_date).getTime())
@@ -130,7 +132,7 @@ export default async function DashboardPage() {
                   : 'Events I Visited'}
               </h2>
               <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {events.map((event: any) => (
+                {events.map((event) => (
                   <Link
                     key={event.id}
                     href={`/events/${event.id}`}

@@ -7,10 +7,12 @@ import { useEffect, useState } from 'react'
 import type { User } from '@/lib/auth'
 import NotificationsPanel from './NotificationsPanel'
 
+type UserProfileSummary = Pick<User, 'id' | 'full_name' | 'role' | 'avatar_url'>
+
 export default function Navbar() {
   const router = useRouter()
   const [user, setUser] = useState<User | null>(null)
-  const [profile, setProfile] = useState<any>(null)
+  const [profile, setProfile] = useState<UserProfileSummary | null>(null)
 
   useEffect(() => {
     const loadUser = () => {
