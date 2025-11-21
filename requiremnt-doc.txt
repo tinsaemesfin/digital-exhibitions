@@ -1,0 +1,904 @@
+Virtual Exhibition Platform
+
+Supabase based requirement document
+
+1. Goal and Scope
+
+Build a web platform that lets users experience technology exhibitions virtually, similar to attending Gitex in person.
+
+Key concept: Exhibition Coordinators (ECs) create online events that mirror real world exhibitions. Exhibitors apply to join these events, and once approved they set up virtual booths with video and products. Visitors can enter events, browse exhibitors, watch live or recorded streams, and chat in real time.
+
+Supported roles:
+
+Super Admin
+
+Exhibition Coordinator (EC)
+
+Exhibitor
+
+Visitor
+
+Everyone must register and log in to enter events and interact. Visitors can see a public landing page and list of active events without registration.
+
+The implementation must use Supabase for:
+
+Authentication and authorization
+
+Postgres database
+
+Row Level Security (RLS)
+
+Realtime (for chat and presence)
+
+Storage (for images and downloadable assets)
+
+2. High level architecture
+
+Use a typical Supabase backed web app:
+
+Frontend: Next.js (or React) SPA with routing and role based UI
+
+Backend: Supabase Postgres, Edge Functions when needed
+
+Auth: Supabase Auth (email and password to start; social logins are optional and can be added later)
+
+Realtime: Supabase Realtime for chat and possibly presence indicators
+
+Storage: Supabase Storage for images, documents and other static assets
+
+The frontend communicates directly with Supabase client SDK for normal CRUD operations, and uses Edge Functions only where server side logic, validation or secure processing is required.
+
+3. Roles and permissions
+3.1 Role definitions
+
+Super Admin
+
+Full platform level control and oversight
+
+Manages users, roles and global settings
+
+Exhibition Coordinator (EC)
+
+Creates and manages events
+
+Controls spaces/booths within events
+
+Reviews and approves exhibitor applications
+
+Exhibitor
+
+Represents a company or organization with a booth in events
+
+Submits applications
+
+Configures booth content, products, and media
+
+Visitor
+
+Attends events virtually
+
+Browses exhibitors and products
+
+Joins group chats and private chats with exhibitors
+
+3.2 Permission matrix
+
+Use RLS policies and front end checks so that:
+
+Capability	Super Admin	EC (event owner)	Exhibitor	Visitor	Public (not logged in)
+View landing page	Yes	Yes	Yes	Yes	Yes
+View list of active / upcoming events	Yes	Yes	Yes	Yes	Yes
+Register and log in	Yes	Yes	Yes	Yes	-
+Manage users and roles	Yes	No	No	No	-
+Create events	Yes	Yes	No	No	-
+Edit / delete own events	Yes	Yes	No	No	-
+Create event spaces / booths	Yes	Yes	No	No	-
+Apply to join event	Yes	No	Yes	No	-
+Approve / reject exhibitor applications	Yes	Yes	No	No	-
+Configure own booth content	Yes	No	Yes	No	-
+Enter event lobby	Yes	Yes	Yes	Yes	-
+View exhibitor booths inside event	Yes	Yes	Yes	Yes	-
+Join group chat in booth	Yes	Yes	Yes	Yes	-
+Start private chat with exhibitor	Yes	No	Yes	Yes	-
+View analytics dashboards	Yes	Yes (own)	Yes (own)	No	-
+4. Functional requirements by module
+4.1 Authentication and onboarding (Supabase Auth)
+
+Requirements
+
+Registration
+
+Users can register using email and password.
+
+On registration, assign a default role of VISITOR.
+
+There should be a minimal profile form:
+
+Full name
+
+Country
+
+Type of user (just a selector: Visitor, Exhibitor, Coordinator).
+
+If the user selects Exhibitor or Coordinator, the system still starts as Visitor but flags them for upgrade; Super Admin can later assign roles.
+
+Login
+
+Email and password login using Supabase Auth.
+
+Support session persistence (remember me) and logout.
+
+Role management
+
+Super Admin can promote users to:
+
+Exhibition Coordinator
+
+Exhibitor
+
+Additional Super Admin if needed
+
+Role information must be stored in a profile table linked to Supabase auth.users.
+
+Access control
+
+RLS policies must ensure:
+
+Users can only read and update their own profile records.
+
+Exhibitors can only manage their own booth content and applications.
+
+ECs can only manage events where they are the owner/organizer.
+
+Super Admin bypasses these restrictions.
+
+Acceptance criteria
+
+A new user can register, log in, see a visitor dashboard, and later be upgraded to Exhibitor or EC by Super Admin.
+
+Unauthorized access to other users data or events is blocked at the database level via RLS, not only on the frontend.
+
+4.2 Public site and event discovery
+
+Requirements
+
+Landing page
+
+Shows platform branding, a short explanation and a "View events" primary call to action.
+
+Shows a list or carousel of currently active or soon upcoming events.
+
+Includes “Login” and “Register” buttons.
+
+Public events list
+
+Anyone (no login required) can see a paginated list of active and upcoming events.
+
+Each event card shows:
+
+Title
+
+Dates and times
+
+Brief description
+
+Event category or industry tags
+
+Status (Upcoming, Live, Ended)
+
+Clicking an event card opens a public event detail page.
+
+Public event detail page
+
+Displays full event description and basic information.
+
+Shows an approximate number of exhibitors (if available).
+
+Shows event start and end times in user local time where possible.
+
+Includes “Enter event” button that:
+
+If user is not logged in: prompts login or register.
+
+If user is logged in: navigates to the event lobby.
+
+Acceptance criteria
+
+Unauthenticated visitors can browse events but cannot access event lobby or booths.
+
+“Enter event” always forces login or registration if the user is not already authenticated.
+
+4.3 Super Admin features
+
+Requirements
+
+User management
+
+List all users with pagination.
+
+Filter by role and status.
+
+Change role (Visitor, Exhibitor, EC, Super Admin) with a simple UI action.
+
+Suspend or deactivate users.
+
+See basic user activity info: number of events attended, created, etc. (optional for later phase).
+
+Global settings
+
+Manage global categories and tags used across the platform such as:
+
+Event categories
+
+Industries
+
+Product categories
+
+Enable or disable new event creation globally.
+
+Analytics overview
+
+View high level metrics:
+
+Total registered users by role
+
+Number of events created and their statuses
+
+Total visitors per event
+
+This can be a simple aggregated query view in the Supabase based dashboard.
+
+Acceptance criteria
+
+Super Admin can fully control user roles and quickly disable problematic accounts.
+
+Global categories appear as selectable lists in relevant forms (event creation, product categories, etc).
+
+4.4 Exhibition Coordinator (EC) features
+4.4.1 Event management
+
+Requirements
+
+Create event
+
+EC can create a new event and define:
+
+Title
+
+Description (rich text)
+
+Event category
+
+Location text (for real world venue description if needed)
+
+Start date and time
+
+End date and time
+
+Application window dates for exhibitors (from, to)
+
+Event banner image (uploaded via Supabase Storage)
+
+Initial event status: DRAFT.
+
+Update event
+
+EC can edit event details while status is DRAFT or OPEN_FOR_APPLICATIONS.
+
+Some fields (like start date) can be locked when event becomes LIVE to avoid confusion.
+
+Event statuses and transitions
+
+DRAFT: Only visible to event owner EC and Super Admin.
+
+OPEN_FOR_APPLICATIONS: Exhibitors can see event and apply. Visitors see “upcoming” label.
+
+APPLICATIONS_CLOSED: Exhibitors can no longer apply, but previously applied exhibitors still visible to EC for decision.
+
+LIVE: Visitors can enter event lobby and booths.
+
+ENDED: Event is read only. Visitors can still review content (optional) but no live chat.
+
+ARCHIVED: Event is hidden from public lists but kept for records.
+
+Event spaces / booths configuration
+
+EC can define multiple spaces for an event:
+
+Name or label (Booth A1, Hall 1, etc.)
+
+Type (Standard, Premium, Sponsor etc.)
+
+Visual position index (for sorting and layout)
+
+Capacity (initially 1 exhibitor per booth)
+
+EC can view a list of all spaces and their current status:
+
+Available
+
+Reserved (after an approval but not yet configured)
+
+Occupied (booth is active and exhibitor has content).
+
+Acceptance criteria
+
+EC can create an event, define spaces, and change event status according to a valid workflow.
+
+Visitors see only events that are in relevant statuses (OPEN_FOR_APPLICATIONS, LIVE, ENDED).
+
+4.4.2 Application review and exhibitor assignment
+
+Requirements
+
+View applications
+
+For each event they own, EC can see:
+
+List of exhibitor applications
+
+Exhibitor company info
+
+Requested booth type or specific space
+
+Status: PENDING, APPROVED, REJECTED, WITHDRAWN
+
+Approve / reject
+
+EC can approve an application:
+
+Option 1: Assign to a specific booth space.
+
+Option 2: Let system automatically assign an available space of requested type.
+
+EC can reject with a required comment explaining the reason.
+
+Notification
+
+When an application is approved or rejected, the exhibitor receives:
+
+An in app notification
+
+Optionally an email via Supabase Edge Function using email integration.
+
+Manage assignments
+
+EC can see which exhibitors occupy which spaces.
+
+EC can move an exhibitor from one space to another if needed, before or during event (optional).
+
+EC can revoke an assignment (for example if exhibitor withdraws).
+
+Acceptance criteria
+
+Exhibitor applications cannot be approved unless there is at least one available space of appropriate type.
+
+Visitors cannot see exhibitors in event lobby until they have an approved assignment.
+
+4.5 Exhibitor features
+4.5.1 Exhibitor profile
+
+Requirements
+
+Company profile
+
+Exhibitor can maintain a profile separate from the basic user profile:
+
+Company name
+
+Logo and banner images (Supabase Storage)
+
+Website
+
+Industry
+
+Country and city
+
+Short description
+
+The same profile is reused across events.
+
+View active and upcoming events open for application
+
+Exhibitor can filter events by:
+
+Status (open for application only)
+
+Category
+
+Date range
+
+Apply to event
+
+For each event open for applications the exhibitor can submit:
+
+Short pitch about what they will showcase
+
+Booth type requested (standard, sponsor, etc.)
+
+Optional preference for a specific space
+
+Application status is initially PENDING.
+
+Acceptance criteria
+
+Exhibitor can maintain their company profile and reuse it for multiple events.
+
+Application is blocked when event is not open for applications or after application deadline.
+
+4.5.2 Booth configuration per event
+
+Requirements
+
+Once an exhibitor is approved for an event and assigned a space:
+
+Booth basic information
+
+Title for the booth (can be the company name or a specific campaign).
+
+Tagline.
+
+Detailed description (rich text).
+
+Optional custom banner image for that event.
+
+Video content
+
+Main video section must support:
+
+Type selector: RECORDED or LIVE.
+
+For recorded:
+
+Video platform URL (YouTube, Vimeo or similar embedable URL).
+
+For live:
+
+Live stream URL (e.g. YouTube Live URL or custom player URL).
+
+Optional schedule: start time, end time.
+
+A status field (Scheduled, Live, Ended) that can be updated manually or automatically.
+
+Products / services catalog
+
+Exhibitor can manage a list of products or services attached to that booth for the event:
+
+Name
+
+Short description
+
+Long description (optional)
+
+Category (selected from global or event specific list)
+
+One or more images (via Storage)
+
+Optional price and currency
+
+Optional external link (shop or product page).
+
+Products are shown in a grid in the booth view.
+
+Downloadable resources
+
+Exhibitor can upload brochure files (PDF etc.) to Supabase Storage and link them to the booth.
+
+Visitors can click to download.
+
+Live booth state
+
+Exhibitor can set a booth availability status:
+
+Preparing
+
+Open for visitors
+
+Away (temporarily not available)
+
+This status is visible in the booth page and event lobby.
+
+Acceptance criteria
+
+Booth content is specific per event. An exhibitor with multiple events has separate booth configurations.
+
+Visitors can view video, products and downloads once they enter the event and open the booth.
+
+4.6 Visitor features
+
+Requirements
+
+Visitor dashboard
+
+After login, visitor sees:
+
+Events they have joined recently
+
+Recommended events (for now, the latest live and upcoming events)
+
+A simple filter to show:
+
+Live events
+
+Upcoming events
+
+Past events
+
+Entering an event
+
+Clicking “Enter event” for a live or upcoming event:
+
+Records that this user has entered the event.
+
+Opens the event lobby.
+
+Event lobby experience
+
+Event lobby page shows:
+
+Event header with title, date, banner.
+
+Summary of how many exhibitors and visitors (approximate count).
+
+A searchable and filterable exhibitor list:
+
+Search by exhibitor name or keywords
+
+Filter by industry, country, product category.
+
+Each exhibitor tile shows:
+
+Company logo
+
+Name
+
+Short tagline
+
+Booth status (open / away)
+
+“Visit booth” button.
+
+Booth view
+
+When visitor opens a booth:
+
+Video player section (shows recorded or live stream).
+
+Booth description.
+
+Product catalog with images and descriptions.
+
+Download section for brochures.
+
+Right side or bottom panel with:
+
+Group chat
+
+Button to start private chat with exhibitor.
+
+Favorites
+
+Visitor can mark:
+
+Exhibitors as favorites
+
+Products as favorites
+
+Favorites list is accessible from the visitor dashboard.
+
+Acceptance criteria
+
+A logged in visitor can enter a live event, see exhibitors, open booths, watch video, browse products, and join chat.
+
+If they are not logged in, any attempt to enter event or booth redirects them to login or registration.
+
+4.7 Chat and messaging (Supabase Realtime)
+
+There are two chat types:
+
+Group chat per exhibitor per event
+
+Private chat between a visitor and exhibitor inside a specific event
+
+Requirements
+
+Group chat (booth chat)
+
+Each booth in an event has one group chat room.
+
+All visitors who open the booth while the event is live can send and see messages in realtime.
+
+Exhibitor (and possibly EC) can also see and answer messages.
+
+Messages show:
+
+Sender name and role (e.g. Visitor, Exhibitor)
+
+Timestamp
+
+Display messages in chronological order with auto scroll and lazy loading on scroll up.
+
+Private chat
+
+From the booth page, a visitor can click “Message exhibitor privately”.
+
+If a private conversation already exists for this visitor and exhibitor in the same event, reuse it.
+
+Show a simple messaging interface:
+
+Conversation list for the user: recent private chats.
+
+Messages with sender, timestamp and basic text content.
+
+Realtime behavior
+
+Use Supabase Realtime channels for:
+
+New messages published to group and private chats.
+
+Optional typing indicators (can be added later).
+
+Permissions
+
+Only authenticated users can send messages.
+
+Group chat access is limited to users who entered that event.
+
+Private chat is visible only to the specific visitor and exhibitor (and optionally Super Admin for moderation).
+
+Moderation (basic)
+
+Super Admin can hide or delete messages that violate rules.
+
+EC may have read only access to chats of their events.
+
+Acceptance criteria
+
+Sending a message immediately appears to all connected users in that channel via Realtime.
+
+Unauthorized users cannot read or write to channels they are not part of.
+
+4.8 Media and video integration
+
+Requirements
+
+Recorded video
+
+For recorded content, the system should allow:
+
+Saving an embeddable URL for YouTube, Vimeo or other supported platform.
+
+Frontend must render the appropriate iframe or player based on URL pattern.
+
+Live video
+
+For live content:
+
+Save a live stream URL or embed code.
+
+Show “Live” badge in the booth UI when status is Live.
+
+The system does not need to handle encoding or streaming itself; only embedding external streams.
+
+Fallback behavior
+
+If no video is configured, show a placeholder image or message such as “Live demo coming soon”.
+
+Acceptance criteria
+
+Video embeds correctly in major browsers using the provided URLs.
+
+Visitors can play the video without leaving the booth page.
+
+4.9 Notifications and emails
+
+Requirements
+
+System notifications (in app)
+
+Support at least these notification triggers:
+
+Exhibitor application received (to Exhibitor).
+
+Exhibitor application approved or rejected (to Exhibitor).
+
+Event status changes to LIVE (to approved Exhibitors and registered Visitors who bookmarked the event).
+
+Notifications should have:
+
+Type
+
+Short title
+
+Message body
+
+Link to related entity (event or booth).
+
+Email notifications (optional in first iteration)
+
+Use Supabase Edge Functions to integrate with an email provider for:
+
+Account confirmation and password reset (Supabase native).
+
+Application decisions.
+
+Acceptance criteria
+
+When EC approves an application, exhibitor immediately sees an in app notification and can navigate to booth configuration from that notification.
+
+4.10 Analytics and reporting
+
+Requirements
+
+Event analytics (for EC and Super Admin)
+
+For each event show:
+
+Total registered visitors who entered event at least once.
+
+Peak concurrent visitors (approximate).
+
+Number of booth visits per exhibitor.
+
+Total chat messages per booth.
+
+Exhibitor analytics
+
+For each exhibitor in an event show:
+
+Number of unique visitors to booth.
+
+Number of group chat messages.
+
+Number of private chat conversations started.
+
+Number of product clicks (view product details, external link clicks).
+
+Visitor analytics (optional)
+
+For each visitor profile show:
+
+Events attended
+
+Booths visited
+
+Favorites count
+
+Acceptance criteria
+
+EC dashboard can answer: which booths were most popular and how many visitors attended the event.
+
+Exhibitor dashboard can show basic engagement metrics.
+
+4.11 Settings and configuration
+
+Requirements
+
+Profile settings
+
+All users can update their name, avatar and basic preferences.
+
+Exhibitors can update their company profile.
+
+Notification preferences
+
+User can configure:
+
+Receive email notifications: on/off
+
+Receive in app notifications: always on by default
+
+5. Non functional requirements
+
+Performance
+
+Event pages and booth pages should load in under 3 seconds on average network.
+
+Chat messages should appear with less than 1 second delay.
+
+Security
+
+Use Supabase RLS on all data tables that hold user specific or event specific data.
+
+Validate all input both on frontend and at database or Edge Function level for critical operations.
+
+Reliability
+
+Handle network disconnects gracefully in chat (auto retry and reconnect).
+
+Disable chat input when event is not live if required by business rules.
+
+UX and accessibility
+
+Responsive design for desktop and mobile.
+
+Clear separation between public and private areas (event lobby vs landing page).
+
+6. Supabase implementation guidelines (high level)
+
+These are implementation guidelines, not a detailed schema.
+
+Use auth.users as the source of truth for user accounts.
+
+Create a separate profiles style table for user roles and additional fields, linked to auth.users.id.
+
+Use dedicated tables for:
+
+Events
+
+Event spaces/booths
+
+Exhibitor profiles and applications
+
+Booth content (per event and exhibitor)
+
+Products per booth
+
+Event attendance/visits
+
+Chat channels and chat messages
+
+Notifications
+
+Define RLS policies such that:
+
+Profiles: user can only see and edit their own profile.
+
+Events: EC sees events they own; visitors see public fields of events; exhibitors see events they applied to or are part of.
+
+Applications: exhibitor sees their own applications; EC sees applications for their events.
+
+Booth content: exhibitor can manage content for booths where they are assigned; visitors have read only access for events they entered.
+
+Chat: messages are filtered by channel and membership.
+
+Use Supabase Realtime on chat tables and possibly on event attendance to show current viewer counts.
+
+Use Supabase Storage buckets for:
+
+Event banners
+
+Company logos and booth images
+
+Product images
+
+Brochure files
+
+7. Implementation phases
+Phase 1: Core foundation (MVP)
+
+Auth and profile roles with Supabase.
+
+Public landing page and event discovery.
+
+Event creation and basic management by EC.
+
+Exhibitor applications and approvals.
+
+Simple booth content with recorded video and basic product listing.
+
+Visitor event entry and booth viewing (no chat yet).
+
+Phase 2: Realtime and chat
+
+Group chat per booth with Supabase Realtime.
+
+Private chat between visitor and exhibitor.
+
+Basic moderation tools for Super Admin.
+
+Phase 3: Live streaming and analytics
+
+Live video embed support with “Live” indicators.
+
+Event and exhibitor analytics dashboard.
+
+Favorites and engagement metrics.
+
+Phase 4: polish and enhancements
+
+Notification center and email integration through Edge Functions.
+
+Better presence indicators (online exhibitors, currently in booth) using Realtime.
+
+Additional filters, search improvements, better mobile UX.
